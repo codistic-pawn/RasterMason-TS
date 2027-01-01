@@ -71,6 +71,9 @@ def build_parts(image: Image.Image) -> tuple[dict[str, Image.Image], Image.Image
         "right_shoe": [(420,1210),(555,1210),(565,1270),(555,1300),(470,1310),(425,1295),(415,1260)],
     }
     masks = {name: polygon_mask((w, h), points, fg) for name, points in polygons.items()}
+    # Preserve the original torso silhouette before subtracting the moving arms.
+    torso_base_mask = masks["upper_body"].copy()
+    arm_union = ImageChops.lighter(masks["left_arm"], masks["right_arm"])
     # Keep each shoe attached to its trouser leg as one rigid lower-body cutout.
     masks["left_leg"] = ImageChops.lighter(masks["left_leg"], masks["left_shoe"])
     masks["right_leg"] = ImageChops.lighter(masks["right_leg"], masks["right_shoe"])
@@ -78,7 +81,7 @@ def build_parts(image: Image.Image) -> tuple[dict[str, Image.Image], Image.Image
     # composited back over the torso after its gait motion.
     masks["upper_body"] = ImageChops.subtract(
         masks["upper_body"],
-        ImageChops.lighter(masks["left_arm"], masks["right_arm"]),
+        arm_union,
     )
     # Keep a 25px overlap at the waist: upper body is composited over the moving legs
     # so the belt/hip seam cannot open during rotation.
@@ -104,6 +107,31 @@ def build_parts(image: Image.Image) -> tuple[dict[str, Image.Image], Image.Image
         alpha = layer.getchannel("A").filter(ImageFilter.GaussianBlur(0.35))
         layer.putalpha(alpha)
         parts[name] = layer
+
+    # When a sleeve swings away, reveal reconstructed shirt fabric rather than
+    # the white canvas. Restrict this patch to the torso's original silhouette
+    # and the upper-arm zone; sample the actual shirt colour from this artwork.
+    shirt_samples = []
+    for sy in range(405, 435):
+        for sx in range(300, 330):
+            rr, gg, bb = image.getpixel((sx, sy))[:3]
+            if gg > rr * 1.08 and gg > bb * 1.02:
+                shirt_samples.append((rr, gg, bb))
+    if shirt_samples:
+        shirt_colour = tuple(
+            sorted(channel)[len(channel) // 2]
+            for channel in zip(*shirt_samples)
+        )
+        upper_arm_zone = Image.new("L", (w, h), 0)
+        ImageDraw.Draw(upper_arm_zone).rectangle((0, 300, w, 585), fill=255)
+        patch_mask = ImageChops.multiply(
+            ImageChops.multiply(arm_union, torso_base_mask),
+            upper_arm_zone,
+        ).filter(ImageFilter.GaussianBlur(1.0))
+        patch = Image.new("RGBA", (w, h), shirt_colour + (255,))
+        parts["upper_body"].alpha_composite(
+            Image.composite(patch, Image.new("RGBA", (w, h), (0, 0, 0, 0)), patch_mask)
+        )
     return parts, fg
 
 
