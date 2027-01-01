@@ -4,7 +4,7 @@ import argparse
 import math
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 import imageio_ffmpeg
 
 
@@ -60,20 +60,24 @@ def build_parts(image: Image.Image) -> tuple[dict[str, Image.Image], Image.Image
 
     polygons = {
         "head": [(295,65),(360,62),(425,80),(470,130),(470,220),(445,275),(430,325),(340,325),(315,280),(290,220)],
-        # Torso is deliberately confined to the central shirt/body; sleeves belong to the arm layers.
-        "torso": [(325,295),(445,295),(505,325),(535,365),(520,425),(505,500),(500,575),(485,625),(465,650),(300,650),(280,625),(265,575),(260,500),(245,425),(230,365),(265,325)],
-        # Each arm is one continuous source cutout from shoulder through hand, avoiding elbow seams.
-        "left_arm": [(325,295),(280,305),(235,325),(205,350),(185,395),(172,450),(165,500),(150,530),(155,555),(178,570),(205,558),(225,520),(242,470),(260,420),(285,380),(340,345),(310,390),(285,445),(260,500),(230,555),(205,615),(180,675),(155,715),(125,735),(95,715),(70,710),(68,730),(88,750),(78,790),(96,812),(116,810),(132,765),(140,810),(160,812),(166,765),(182,785),(198,770),(180,730),(150,700),(168,650),(190,590),(215,555),(238,510),(258,455),(285,405),(340,345)],
-        "right_arm": [(768-x,y) for x,y in [(325,295),(280,305),(235,325),(205,350),(185,395),(172,450),(165,500),(150,530),(155,555),(178,570),(205,558),(225,520),(242,470),(260,420),(285,380),(340,345),(310,390),(285,445),(260,500),(230,555),(205,615),(180,675),(155,715),(125,735),(95,715),(70,710),(68,730),(88,750),(78,790),(96,812),(116,810),(132,765),(140,810),(160,812),(166,765),(182,785),(198,770),(180,730),(150,700),(168,650),(190,590),(215,555),(238,510),(258,455),(285,405),(340,345)]],
-        # Whole-leg cutouts keep knee-to-ankle pixels connected during this first walk pass.
-        "left_leg": [(280,620),(390,620),(390,760),(380,900),(370,1040),(365,1180),(350,1245),(245,1240),(235,1180),(240,1040),(245,900),(245,760)],
-        "right_leg": [(378,620),(488,620),(523,760),(523,900),(528,1040),(530,1180),(520,1240),(415,1245),(400,1180),(395,1040),(390,900),(380,760)],
+        # Keep torso, sleeves, forearms and hands as one continuous upper-body layer.
+        "upper_body": [(0,280),(768,280),(768,830),(0,830)],
+        "left_leg": [(280,620),(390,620),(390,760),(380,900),(370,1040),(365,1180),(350,1232),(245,1232),(235,1180),(240,1040),(245,900),(245,760)],
+        "right_leg": [(378,620),(488,620),(523,760),(523,900),(528,1040),(530,1180),(520,1232),(415,1232),(400,1180),(395,1040),(390,900),(380,760)],
         "left_shoe": [(215,1210),(350,1210),(355,1260),(345,1295),(300,1310),(215,1300),(205,1270)],
         "right_shoe": [(420,1210),(555,1210),(565,1270),(555,1300),(470,1310),(425,1295),(415,1260)],
     }
+    masks = {name: polygon_mask((w, h), points, fg) for name, points in polygons.items()}
+    # Remove the animated trouser regions from the static upper body so they cannot ghost behind.
+    upper = masks["upper_body"]
+    upper = ImageChops.subtract(upper, masks["left_leg"])
+    upper = ImageChops.subtract(upper, masks["right_leg"])
+    upper = ImageChops.subtract(upper, masks["left_shoe"])
+    upper = ImageChops.subtract(upper, masks["right_shoe"])
+    masks["upper_body"] = upper
+
     parts: dict[str, Image.Image] = {}
-    for name, points in polygons.items():
-        mask = polygon_mask((w, h), points, fg)
+    for name, mask in masks.items():
         layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         layer.paste(image, (0, 0), mask)
         # A small feather suppresses hard polygon edges without erasing outlines.
@@ -148,12 +152,9 @@ def render_frame(parts: dict[str, Image.Image], frame_index: int, total_frames: 
     composite_rotated(canvas, parts["right_shoe"], (466,1224), swing * 2.0)
 
     bob = int(abs(swing) * 4)
-    composite_shifted(canvas, parts["torso"], -bob)
-    composite_rotated(canvas, parts["head"], (385,300), swing * 1.8)
-
-    # Arms swing opposite one another; each remains a continuous cutout from shoulder to hand.
-    composite_rotated(canvas, parts["left_arm"], (258,338), swing * 9.0)
-    composite_rotated(canvas, parts["right_arm"], (510,338), -swing * 9.0)
+    # Upper body remains a single intact cutout; leg motion supplies the walk cycle.
+    composite_shifted(canvas, parts["upper_body"], -bob)
+    composite_rotated(canvas, parts["head"], (385,300), swing * 1.2)
     return canvas.convert("RGB")
 
 
