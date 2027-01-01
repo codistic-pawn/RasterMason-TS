@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageChops, ImageStat
 
 from rastermason.character_walk import (
     FPS, JOINTS, SOURCE_SIZE, build_parts, foreground_mask,
@@ -36,6 +36,15 @@ def test_walk_frame_changes_without_changing_canvas_size():
     parts, _ = build_parts(image)
     first = render_frame(parts, 0, FPS * 2)
     quarter = render_frame(parts, FPS // 2, FPS * 2)
+    opposite = render_frame(parts, FPS, FPS * 2)
     assert first.size == SOURCE_SIZE
     assert first.mode == "RGB"
     assert first.tobytes() != quarter.tobytes()
+    # The lower body must show a substantial stride, not a nearly static pose.
+    lower_first = first.crop((0, 620, SOURCE_SIZE[0], SOURCE_SIZE[1]))
+    lower_quarter = quarter.crop((0, 620, SOURCE_SIZE[0], SOURCE_SIZE[1]))
+    lower_opposite = opposite.crop((0, 620, SOURCE_SIZE[0], SOURCE_SIZE[1]))
+    quarter_motion = sum(ImageStat.Stat(ImageChops.difference(lower_first, lower_quarter)).mean)
+    opposite_motion = sum(ImageStat.Stat(ImageChops.difference(lower_first, lower_opposite)).mean)
+    assert quarter_motion > 12.0
+    assert opposite_motion > 12.0
