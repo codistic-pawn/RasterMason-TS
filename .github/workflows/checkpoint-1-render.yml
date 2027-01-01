@@ -33,4 +33,17 @@ jobs:
       - name: Run unit tests
         env:
           PYTHONPATH: src
-        run: python -m pytest==8.3.4 tests
+        run: python -m pytest tests -q
+
+      - name: Render actual MP4
+        env:
+          PYTHONPATH: src
+        run: python -m rastermason.render_example --output artifacts/rastermason-example.mp4
+
+      - name: Upload MP4 artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: rastermason-checkpoint-1-mp4
+          path: artifacts/rastermason-example.mp4
+          if-no-files-found: error
+          retention-days: 14
