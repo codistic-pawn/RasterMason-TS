@@ -116,7 +116,8 @@ def make_rig_preview(image: Image.Image, foreground: Image.Image) -> Image.Image
 
 
 def composite_rotated(canvas: Image.Image, layer: Image.Image,
-                      pivot: tuple[float, float], angle: float) -> None:
+                      pivot: tuple[float, float], angle: float,
+                      offset: tuple[int, int] = (0, 0)) -> None:
     # Rotate and composite only the padded local bounds; avoid full-canvas work per limb.
     bounds = layer.getchannel("A").getbbox()
     if bounds is None:
@@ -133,7 +134,7 @@ def composite_rotated(canvas: Image.Image, layer: Image.Image,
         center=(pivot[0] - left, pivot[1] - top),
         expand=False,
     )
-    canvas.alpha_composite(rotated, (left, top))
+    canvas.alpha_composite(rotated, (left + offset[0], top + offset[1]))
 
 
 def composite_shifted(canvas: Image.Image, layer: Image.Image, offset_y: int) -> None:
@@ -148,11 +149,16 @@ def render_frame(parts: dict[str, Image.Image], frame_index: int, total_frames: 
     lift = max(0.0, math.cos(phase))
     canvas = Image.new("RGBA", SOURCE_SIZE, BACKGROUND + (255,))
 
-    # One continuous leg cutout per side prevents visible knee seams in this first rig.
-    composite_rotated(canvas, parts["left_leg"], (326,646), -swing * 6.0)
-    composite_rotated(canvas, parts["right_leg"], (442,646), swing * 6.0)
-    composite_rotated(canvas, parts["left_shoe"], (300,1224), -swing * 2.0)
-    composite_rotated(canvas, parts["right_shoe"], (466,1224), swing * 2.0)
+    # Alternate the lifted foot while the opposite foot remains planted.
+    for prefix, hip, ankle, phase_side in [
+        ("left",(326,646),(300,1224),phase),
+        ("right",(442,646),(466,1224),phase + math.pi),
+    ]:
+        stride = math.sin(phase_side)
+        foot_lift = int(max(0.0, math.cos(phase_side)) * 16.0)
+        offset = (int(stride * 2.0), -foot_lift)
+        composite_rotated(canvas, parts[f"{prefix}_leg"], hip, -stride * 3.5, offset)
+        composite_rotated(canvas, parts[f"{prefix}_shoe"], ankle, -stride * 1.5, offset)
 
     # Upper body remains fixed to preserve the waist seam; leg motion supplies the walk cycle.
     composite_shifted(canvas, parts["upper_body"], 0)
