@@ -5,15 +5,15 @@ Independent raster-to-character-animation engine for the TasavvurSmith media pip
 ## Project boundary
 
 - This repository is the dedicated home for all Raster implementation code.
-- Keep Raster implementation independent from `HyperAutomation-TS`.
-- `HyperAutomation-TS` may later retain only the integration contract/adapter needed to call this engine.
-- Do not remove existing Raster work from `HyperAutomation-TS` until the corresponding replacement here is implemented, tested, and verified.
+- Keep Raster implementation independent from HyperAutomation-TS.
+- HyperAutomation-TS may later retain only the integration contract/adapter needed to call this engine.
+- Do not remove existing Raster work from HyperAutomation-TS until the corresponding replacement here is implemented, tested, and verified.
 - Target workflow: Android-friendly operation through GitHub; compute and rendering in GitHub Actions on CPU-only runners.
 - No third-party hosted inference/API providers.
 
 ## Original implementation rule
 
-`facebookresearch/AnimatedDrawings` may be studied only as a conceptual/research reference. Do not directly use, fork, vendor, copy, or adapt its source code, bundled assets, or implementation. Implement required capabilities independently. Record and review the exact version, source, and license of every independently selected dependency or asset before use.
+facebookresearch/AnimatedDrawings may be studied only as a conceptual/research reference. Do not directly use, fork, vendor, copy, or adapt its source code, bundled assets, or implementation. Implement required capabilities independently. Record and review the exact version, source, and license of every independently selected dependency or asset before use.
 
 ## Goals and quality requirements
 
@@ -31,10 +31,20 @@ Work sequentially. Before each checkpoint, list required inputs and assumptions.
 
 | Checkpoint | Scope | Required evidence | Status |
 |---|---|---|---|
-| 1. Bundled example render | Implement the minimal independent pipeline and render one bundled original/example character to MP4 on a CPU-only GitHub Actions runner. | Actual MP4 artifact, workflow run, pinned dependency list, render logs. | Not started |
-| 2. Front-view character walk | Process the user's supplied/approved front-view character and create a walking animation. | Preview image showing mask and joints, plus MP4; assess identity, limb integrity, and foot sliding. | Waiting for checkpoint 1 |
+| 1. Bundled example render | Implement the minimal independent pipeline and render one bundled original/example character to MP4 on a CPU-only GitHub Actions runner. | Actual MP4 artifact, successful push and PR workflow runs on the same head commit, pinned dependency list, render logs, and inspected video metadata/frames. | **Passed** |
+| 2. Front-view character walk | Process the user's supplied/approved front-view character and create a walking animation. | Preview image showing mask and joints, plus MP4; assess identity, limb integrity, and foot sliding. | Awaiting user approval |
 | 3. Additional actions | Implement/test run, kick, and punch motions. | MP4 previews for each action; exact source and license for every motion definition/file. Prefer original procedural motion where feasible; do not use unlicensed motion data. | Not started |
 | 4. Head-following lip sync | Integrate Rhubarb as a phonetic mouth-cue recognizer and attach mouth shapes to the moving/rotating head coordinate system. | Audio, cue/timing output, visual preview, and MP4 proving the mouth follows the head. | Not started |
+
+## Checkpoint 1 evidence
+
+- Original procedural articulated example character and walk-cycle renderer; no AnimatedDrawings code or assets.
+- CPU-only GitHub Actions workflow passed for both push and pull_request events at head commit b5c1205f33fd05ab91aef074c347cd06391627fcdfddc674dcb97ba08701a166.
+- MP4 artifact: rastermason-checkpoint-1-mp4 (116,994 bytes; artifact ZIP 115,764 bytes).
+- Video: H.264, 720×720, 24 FPS, 4 seconds, 96 frames, yuv420p.
+- Tests passed; render and artifact upload steps passed.
+- The example is a procedural pipeline smoke test only. It does not yet perform raster segmentation or automatic skeleton estimation, and it does not validate the user's uploaded character. Those remain for Checkpoint 2.
+- PR #1 merged into main: https://github.com/codistic-pawn/RasterMason-TS/pull/1.
 
 ## Engineering requirements
 
@@ -48,13 +58,7 @@ Work sequentially. Before each checkpoint, list required inputs and assumptions.
 
 ## Initial implementation layout (proposed)
 
-```text
-src/rastermason/       Original raster, rigging, animation, and rendering code
-tests/                 Unit, contract, and rendering tests
-assets/examples/       Original or explicitly licensed test assets
-.github/workflows/     GitHub Actions workflow definitions
-docs/                  Design notes, quality criteria, dependency and asset licenses
-```
+Proposed directories: src/rastermason/ for original raster, rigging, animation, and rendering code; tests/ for unit, contract, and rendering tests; assets/examples/ for original or explicitly licensed test assets; .github/workflows/ for GitHub Actions; docs/ for design notes, quality criteria, dependency and asset licenses.
 
 This is a proposed layout, not a claim that these files or capabilities already exist.
 
@@ -62,10 +66,10 @@ This is a proposed layout, not a claim that these files or capabilities already 
 
 A checkpoint is complete only when its stated evidence exists and quality criteria have been reviewed. Green CI without the requested MP4/preview is insufficient.
 
-The repository is not complete until all four approved checkpoints pass and the independent engine is ready for integration. Migration/removal of legacy Raster implementation from `HyperAutomation-TS` is a separate final action and must happen only after replacement verification.
+The repository is not complete until all four approved checkpoints pass and the independent engine is ready for integration. Migration/removal of legacy Raster implementation from HyperAutomation-TS is a separate final action and must happen only after replacement verification.
 
 ## Current status
 
 - Repository plan and acceptance checkpoints documented.
-- No animation implementation or MP4 renderer is claimed to exist yet.
-- Checkpoint 1 is the next implementation target.
+- Checkpoint 1 passed and merged.
+- Checkpoint 2 is next, but implementation will begin only after the user's approval.
