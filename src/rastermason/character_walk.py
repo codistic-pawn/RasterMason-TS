@@ -78,9 +78,9 @@ def build_parts(image: Image.Image) -> tuple[dict[str, Image.Image], Image.Image
     upper = masks["upper_body"]
     upper = ImageChops.subtract(upper, ImageChops.multiply(masks["left_leg"], lower_region))
     upper = ImageChops.subtract(upper, ImageChops.multiply(masks["right_leg"], lower_region))
-    upper = ImageChops.subtract(upper, masks["left_leg"])
-    upper = ImageChops.subtract(upper, masks["right_leg"])
     masks["upper_body"] = upper
+    masks.pop("left_shoe")
+    masks.pop("right_shoe")
 
     parts: dict[str, Image.Image] = {}
     for name, mask in masks.items():
