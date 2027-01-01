@@ -62,6 +62,9 @@ def build_parts(image: Image.Image) -> tuple[dict[str, Image.Image], Image.Image
         "head": [(295,65),(360,62),(425,80),(470,130),(470,220),(445,275),(430,325),(340,325),(315,280),(290,220)],
         # Keep torso, sleeves, forearms and hands as one continuous upper-body layer.
         "upper_body": [(0,280),(768,280),(768,830),(0,830)],
+        # Separate arm silhouettes so the arms can counter-swing against the legs.
+        "left_arm": [(255,330),(220,340),(195,365),(178,420),(164,485),(158,525),(140,565),(125,625),(108,680),(76,699),(68,713),(76,731),(92,741),(105,729),(116,708),(130,721),(141,699),(151,672),(172,615),(193,558),(220,530),(246,495),(264,440),(275,380)],
+        "right_arm": [(768-x,y) for x,y in [(255,330),(220,340),(195,365),(178,420),(164,485),(158,525),(140,565),(125,625),(108,680),(76,699),(68,713),(76,731),(92,741),(105,729),(116,708),(130,721),(141,699),(151,672),(172,615),(193,558),(220,530),(246,495),(264,440)]],
         "left_leg": [(280,650),(390,650),(390,760),(380,900),(370,1040),(365,1180),(350,1232),(245,1232),(235,1180),(240,1040),(245,900),(245,760)],
         "right_leg": [(378,650),(488,650),(523,760),(523,900),(528,1040),(530,1180),(520,1232),(415,1232),(400,1180),(395,1040),(390,900),(380,760)],
         "left_shoe": [(215,1210),(350,1210),(355,1260),(345,1295),(300,1310),(215,1300),(205,1270)],
@@ -71,6 +74,12 @@ def build_parts(image: Image.Image) -> tuple[dict[str, Image.Image], Image.Image
     # Keep each shoe attached to its trouser leg as one rigid lower-body cutout.
     masks["left_leg"] = ImageChops.lighter(masks["left_leg"], masks["left_shoe"])
     masks["right_leg"] = ImageChops.lighter(masks["right_leg"], masks["right_shoe"])
+    # Remove the arm cut-outs from the torso; the articulated arm layers are
+    # composited back over the torso after its gait motion.
+    masks["upper_body"] = ImageChops.subtract(
+        masks["upper_body"],
+        ImageChops.lighter(masks["left_arm"], masks["right_arm"]),
+    )
     # Keep a 25px overlap at the waist: upper body is composited over the moving legs
     # so the belt/hip seam cannot open during rotation.
     lower_region = Image.new("L", (w, h), 0)
@@ -175,6 +184,17 @@ def render_frame(parts: dict[str, Image.Image], frame_index: int, total_frames: 
     bounce = int(abs(math.sin(2.0 * phase)) * 9.0)
     sway = int(math.sin(phase) * 5.0)
     composite_shifted(canvas, parts["upper_body"], -bounce, sway)
+
+    # Arms counter-swing: left arm moves opposite the left leg, right arm
+    # opposite the right leg. Keep the swing deliberately restrained.
+    composite_rotated(
+        canvas, parts["left_arm"], (258,338),
+        math.sin(phase + math.pi) * 6.0, (sway, -bounce),
+    )
+    composite_rotated(
+        canvas, parts["right_arm"], (510,338),
+        math.sin(phase) * 6.0, (sway, -bounce),
+    )
     composite_rotated(canvas, parts["head"], (385,300), math.sin(phase) * 2.8,
                       (sway, -bounce))
     return canvas.convert("RGB")
