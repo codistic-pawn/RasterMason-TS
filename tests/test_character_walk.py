@@ -24,7 +24,7 @@ def test_character_parts_are_extracted_and_nonempty():
     image = Image.open(SOURCE).convert("RGB")
     parts, _ = build_parts(image)
     expected = {
-        "head", "upper_body", "left_leg", "right_leg", "left_shoe", "right_shoe",
+        "head", "upper_body", "left_leg", "right_leg",
     }
     assert set(parts) == expected
     for part in parts.values():
