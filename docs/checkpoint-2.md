@@ -1,44 +1,47 @@
-# Checkpoint 2 — Front-view character walk
+# Checkpoint 2 — Front-view character animation (rework required)
 
 ## Input
+
 - Repository asset: `assets/characters/test-character-front.png`
-- Dimensions: 768×1376; clean near-white background; front-facing illustrated full-body character.
-- SHA-256: `d3ba19c6b3a7d9972f703a466fa6cca541a235a1a9393a28c63ceed136555154`
+- Additional permitted reference asset: `assets/characters/test-charactersheet.png`
+- The original front-view character image remains the primary test input.
 
-## Method
-- Local foreground extraction from the supplied clean near-white background.
-- Original hand-authored polygon cutouts for head, continuous upper body, left/right legs, and shoes.
-- Explicit landmark overlay for neck, shoulders, elbows, wrists, hips, knees, and ankles.
-- Alternating foot lift with low-amplitude leg rotation; CPU-only Pillow compositing and imageio-ffmpeg H.264 output.
-- No AnimatedDrawings source/assets, no hosted inference, no third-party segmentation service.
+## Previous attempt — rejected
 
-## Outputs
-- `artifacts/rastermason-checkpoint2-mask-joints.png`
-- `artifacts/rastermason-checkpoint2-walk.mp4` (4 seconds, 24 FPS, 768×1376, 96 frames, H.264/yuv420p)
-- Final MP4 size: 346,010 bytes.
-- Final preview size: 478,861 bytes.
-- Final MP4 SHA-256: `0d16e12769f2b27ba4add30545292bb93f276fb19c3aadf0726faaa5c16d1420`
-- Final mask/joints preview SHA-256: `331ad62db41e1da6be43adc0b1744b39ce929347735dc50204f9a6ab8c13a0da`
+The first implementation used rigid image cutouts and per-layer rotation. Its CI and MP4 render completed, but the visual result did not meet the animation requirements:
 
-## CI evidence
-- Push workflow run `53093023021`: success on head `b189bf707723e3ccaab84d1d96530a2b6f9139058f02f27d3f4fdbbf70353b11`.
-- Pull-request workflow run `53093029703`: success on the same head.
-- Checkpoint 1 workflow on the PR, run `53093029653`: success.
-- Artifact ID: `18383575443`; artifact ZIP SHA-256: `sha256:6f52eea0dca0f2f1370dc1708cd21eda6fd31144d2aa3dfb0d2626f209c9fccb`.
+- The legs moved mostly as rigid pieces; actual knee bending was absent.
+- Movement exposed gaps between separated image regions.
+- The walk did not look sufficiently natural.
+- The user explicitly rejected the result.
 
-## Failure and correction record
-1. Initial test assumed 768×1344. The actual uploaded image is 768×1376. Exact dimensions were corrected; tests then passed.
-2. First rendered preview showed arm/leg cutout seams. The rig was revised to keep the complete upper body as one continuous layer and each leg as one continuous cutout.
-3. A white gap appeared at the belt/hip boundary during leg rotation. The upper-body/leg masks were given a deliberate overlap so the waist remains intact.
-4. The gait was updated to alternate a small foot lift while the opposite foot remains planted.
-5. After each correction, tests, rendering, and artifact upload were rerun. The final push and PR checks both passed on the same head commit.
+The old MP4, mask/joints preview, and successful CI runs are historical debugging evidence only. They do not constitute Checkpoint 2 acceptance. The earlier “passed” label was incorrect and is superseded.
 
-## Visual acceptance review
-- Face and clothing remain recognisable in sampled frames.
-- Arms remain intact as part of the continuous upper-body cutout.
-- Legs and shoes remain connected in sampled frames; no obvious limb tearing observed.
-- Alternating foot lift is subtle; sampled frames do not show obvious foot sliding.
-- The preview shows the extracted foreground mask and labelled joint/skeleton landmarks.
+## Revised animation direction
 
-## Limitations
-This is an original first-pass 2D cutout rig, not learned segmentation, a deformable mesh, or full 3D skeletal animation. Arms remain fixed relative to the torso in this checkpoint. These limitations do not block the approved front-view walk test, but should be retained as context when evaluating future character poses.
+Use a digital-flipbook / frame-based 2D animation process inspired by traditional hand-drawn animation.
+
+1. Prepare the original character drawing and identify useful anatomical landmarks.
+2. Define key poses for the action. For a walk cycle, begin with contact, down, passing, and up poses.
+3. Construct or generate the in-between frames between those poses.
+4. A 2D mesh/deformation technique may assist with controlled local movement and maintaining visual continuity, but rigid cutout rotation must not remain the primary animation method.
+5. Review the sequence frame by frame. Correct joint articulation, contour gaps, shape distortion, character consistency, and foot contact before rendering.
+6. Render the approved frame sequence to an actual MP4.
+
+## Required evidence for acceptance
+
+- Key-pose sheet showing the main poses.
+- Inspectable in-between/frame sequence.
+- Relevant diagnostics (mask, landmarks, or mesh view depending on the implementation).
+- Actual MP4 artifact.
+- Visual review confirming:
+  - visible and anatomically plausible knee bending;
+  - no gaps or torn regions during movement;
+  - face, clothing, and character identity remain recognisable;
+  - feet do not obviously slide during contact;
+  - motion reads as a continuous walk rather than rigid cutout movement.
+- Push and pull-request CI runs must pass on the exact same head commit.
+
+## Status
+
+**Rework required. Not accepted.** Do not proceed to Checkpoint 3 until the user reviews and accepts the revised Checkpoint 2 result.
