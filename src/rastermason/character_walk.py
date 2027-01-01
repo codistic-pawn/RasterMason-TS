@@ -195,14 +195,15 @@ def render_frame(parts: dict[str, Image.Image], frame_index: int, total_frames: 
         ("right",(442,646),phase + math.pi),
     ]:
         stride = math.sin(phase_side)
-        lift = max(0.0, math.cos(phase_side))
-        foot_lift = int(lift * 34.0)
-        foot_travel = int(stride * 10.0)
+        # Lift the foot during its forward swing, not while the leg is centred.
+        lift = max(0.0, stride)
+        foot_lift = int(lift * 28.0)
+        foot_travel = int(stride * 18.0)
         offset = (foot_travel, -foot_lift)
         # A single connected trouser+shoe layer prevents the foot separating at the cuff.
         composite_rotated(
             canvas, parts[f"{prefix}_leg"], hip,
-            stride * 9.0, offset,
+            stride * 2.5, offset,
         )
 
     # The torso follows the gait with a small two-beat bounce and counter-sway.
