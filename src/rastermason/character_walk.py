@@ -59,14 +59,15 @@ def build_parts(image: Image.Image) -> tuple[dict[str, Image.Image], Image.Image
         raise ValueError(f"Expected source image {SOURCE_SIZE}, received {(w, h)}")
 
     polygons = {
-        "head": [(295,65),(360,62),(425,80),(470,130),(470,220),(445,275),(430,315),(340,315),(315,280),(290,220)],
-        "torso": [(315,295),(445,295),(530,330),(575,395),(600,520),(590,600),(535,650),(235,650),(180,605),(170,520),(195,395),(240,330)],
-        "left_arm": [(230,325),(285,340),(270,430),(245,500),(215,570),(185,665),(160,730),(130,760),(65,805),(68,760),(115,690),(140,580),(160,490),(180,390)],
-        "right_arm": [(485,325),(540,340),(590,390),(610,490),(630,580),(655,690),(700,760),(703,805),(635,760),(605,730),(580,665),(550,570),(520,500),(495,430)],
-        "left_thigh": [(245,620),(385,620),(390,770),(370,925),(360,970),(240,970),(235,850)],
-        "right_thigh": [(380,620),(525,620),(535,850),(530,970),(410,970),(390,925),(375,770)],
-        "left_shin": [(240,920),(360,920),(365,1080),(360,1225),(335,1250),(245,1240),(235,1190)],
-        "right_shin": [(410,920),(530,920),(535,1190),(525,1240),(435,1250),(410,1225),(405,1080)],
+        "head": [(295,65),(360,62),(425,80),(470,130),(470,220),(445,275),(430,325),(340,325),(315,280),(290,220)],
+        # Torso is deliberately confined to the central shirt/body; sleeves belong to the arm layers.
+        "torso": [(325,295),(445,295),(505,325),(535,365),(520,425),(505,500),(500,575),(485,625),(465,650),(300,650),(280,625),(265,575),(260,500),(245,425),(230,365),(265,325)],
+        # Each arm is one continuous source cutout from shoulder through hand, avoiding elbow seams.
+        "left_arm": [(325,295),(280,305),(235,325),(205,350),(185,395),(172,450),(165,500),(150,530),(155,555),(178,570),(205,558),(225,520),(242,470),(260,420),(285,380),(340,345),(310,390),(285,445),(260,500),(230,555),(205,615),(180,675),(155,715),(125,735),(95,715),(70,710),(68,730),(88,750),(78,790),(96,812),(116,810),(132,765),(140,810),(160,812),(166,765),(182,785),(198,770),(180,730),(150,700),(168,650),(190,590),(215,555),(238,510),(258,455),(285,405),(340,345)],
+        "right_arm": [(768-x,y) for x,y in [(325,295),(280,305),(235,325),(205,350),(185,395),(172,450),(165,500),(150,530),(155,555),(178,570),(205,558),(225,520),(242,470),(260,420),(285,380),(340,345),(310,390),(285,445),(260,500),(230,555),(205,615),(180,675),(155,715),(125,735),(95,715),(70,710),(68,730),(88,750),(78,790),(96,812),(116,810),(132,765),(140,810),(160,812),(166,765),(182,785),(198,770),(180,730),(150,700),(168,650),(190,590),(215,555),(238,510),(258,455),(285,405),(340,345)]],
+        # Whole-leg cutouts keep knee-to-ankle pixels connected during this first walk pass.
+        "left_leg": [(280,620),(390,620),(390,760),(380,900),(370,1040),(365,1180),(350,1245),(245,1240),(235,1180),(240,1040),(245,900),(245,760)],
+        "right_leg": [(378,620),(488,620),(523,760),(523,900),(528,1040),(530,1180),(520,1240),(415,1245),(400,1180),(395,1040),(390,900),(380,760)],
         "left_shoe": [(215,1210),(350,1210),(355,1260),(345,1295),(300,1310),(215,1300),(205,1270)],
         "right_shoe": [(420,1210),(555,1210),(565,1270),(555,1300),(470,1310),(425,1295),(415,1260)],
     }
@@ -140,28 +141,19 @@ def render_frame(parts: dict[str, Image.Image], frame_index: int, total_frames: 
     lift = max(0.0, math.cos(phase))
     canvas = Image.new("RGBA", SOURCE_SIZE, BACKGROUND + (255,))
 
-    # Legs are split at hips, knees and ankles. Opposite phase keeps the gait alternating.
-    for side, prefix, hip, knee, ankle in [
-        (-1,"left",(326,646),(302,935),(300,1224)),
-        (1,"right",(442,646),(466,935),(466,1224)),
-    ]:
-        phase_side = phase if side == -1 else phase + math.pi
-        s = math.sin(phase_side)
-        l = max(0.0, math.cos(phase_side))
-        thigh_angle = -s * 11.0
-        shin_angle = s * 7.0 - l * 3.0
-        foot_angle = -s * 4.0
-        composite_rotated(canvas, parts[f"{prefix}_thigh"], hip, thigh_angle)
-        composite_rotated(canvas, parts[f"{prefix}_shin"], knee, shin_angle)
-        composite_rotated(canvas, parts[f"{prefix}_shoe"], ankle, foot_angle)
+    # One continuous leg cutout per side prevents visible knee seams in this first rig.
+    composite_rotated(canvas, parts["left_leg"], (326,646), -swing * 6.0)
+    composite_rotated(canvas, parts["right_leg"], (442,646), swing * 6.0)
+    composite_rotated(canvas, parts["left_shoe"], (300,1224), -swing * 2.0)
+    composite_rotated(canvas, parts["right_shoe"], (466,1224), swing * 2.0)
 
     bob = int(abs(swing) * 4)
     composite_shifted(canvas, parts["torso"], -bob)
     composite_rotated(canvas, parts["head"], (385,300), swing * 1.8)
 
-    # Arms swing opposite the same-side leg; the full arm remains one continuous cutout.
-    composite_rotated(canvas, parts["left_arm"], (258,338), swing * 13.0)
-    composite_rotated(canvas, parts["right_arm"], (510,338), -swing * 13.0)
+    # Arms swing opposite one another; each remains a continuous cutout from shoulder to hand.
+    composite_rotated(canvas, parts["left_arm"], (258,338), swing * 9.0)
+    composite_rotated(canvas, parts["right_arm"], (510,338), -swing * 9.0)
     return canvas.convert("RGB")
 
 
