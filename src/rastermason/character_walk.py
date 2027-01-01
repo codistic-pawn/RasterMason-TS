@@ -94,7 +94,12 @@ def build_parts(image: Image.Image) -> tuple[dict[str, Image.Image], Image.Image
     parts: dict[str, Image.Image] = {}
     for name, mask in masks.items():
         layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-        layer.paste(image, (0, 0), mask)
+        # Slightly expand only the moving arm cut-outs. The torso remains
+        # underneath this overlap, hiding hairline gaps at the shoulder seam.
+        render_mask = mask.filter(ImageFilter.MaxFilter(9)) if False else mask
+        if name in {"left_arm", "right_arm"}:
+            render_mask = mask.filter(ImageFilter.MaxFilter(9)) if False else mask.filter(ImageFilter.MaxFilter( nine ))
+        layer.paste(image, (0, 0), render_mask)
         # A small feather suppresses hard polygon edges without erasing outlines.
         alpha = layer.getchannel("A").filter(ImageFilter.GaussianBlur(0.35))
         layer.putalpha(alpha)
