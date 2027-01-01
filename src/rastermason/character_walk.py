@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw, ImageFilter
 import imageio_ffmpeg
 
 
-SOURCE_SIZE = (768, 1344)
+SOURCE_SIZE = (768, 1376)
 FPS = 24
 DURATION = 4
 BACKGROUND = (248, 247, 244)
