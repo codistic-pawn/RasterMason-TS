@@ -68,6 +68,9 @@ def build_parts(image: Image.Image) -> tuple[dict[str, Image.Image], Image.Image
         "right_shoe": [(420,1210),(555,1210),(565,1270),(555,1300),(470,1310),(425,1295),(415,1260)],
     }
     masks = {name: polygon_mask((w, h), points, fg) for name, points in polygons.items()}
+    # Keep each shoe attached to its trouser leg as one rigid lower-body cutout.
+    masks["left_leg"] = ImageChops.lighter(masks["left_leg"], masks["left_shoe"])
+    masks["right_leg"] = ImageChops.lighter(masks["right_leg"], masks["right_shoe"])
     # Keep a 25px overlap at the waist: upper body is composited over the moving legs
     # so the belt/hip seam cannot open during rotation.
     lower_region = Image.new("L", (w, h), 0)
@@ -75,8 +78,8 @@ def build_parts(image: Image.Image) -> tuple[dict[str, Image.Image], Image.Image
     upper = masks["upper_body"]
     upper = ImageChops.subtract(upper, ImageChops.multiply(masks["left_leg"], lower_region))
     upper = ImageChops.subtract(upper, ImageChops.multiply(masks["right_leg"], lower_region))
-    upper = ImageChops.subtract(upper, masks["left_shoe"])
-    upper = ImageChops.subtract(upper, masks["right_shoe"])
+    upper = ImageChops.subtract(upper, masks["left_leg"])
+    upper = ImageChops.subtract(upper, masks["right_leg"])
     masks["upper_body"] = upper
 
     parts: dict[str, Image.Image] = {}
@@ -153,22 +156,19 @@ def render_frame(parts: dict[str, Image.Image], frame_index: int, total_frames: 
 
     # A full alternating stride: one leg swings forward while the other trails.
     # The raised foot travels visibly; at the opposite half-cycle the roles reverse.
-    for prefix, hip, ankle, phase_side in [
-        ("left",(326,646),(300,1224),phase),
-        ("right",(442,646),(466,1224),phase + math.pi),
+    for prefix, hip, phase_side in [
+        ("left",(326,646),phase),
+        ("right",(442,646),phase + math.pi),
     ]:
         stride = math.sin(phase_side)
         lift = max(0.0, math.cos(phase_side))
-        foot_lift = int(lift * 64.0)
-        foot_travel = int(stride * 18.0)
+        foot_lift = int(lift * 34.0)
+        foot_travel = int(stride * 10.0)
         offset = (foot_travel, -foot_lift)
+        # A single connected trouser+shoe layer prevents the foot separating at the cuff.
         composite_rotated(
             canvas, parts[f"{prefix}_leg"], hip,
-            -stride * 17.0, offset,
-        )
-        composite_rotated(
-            canvas, parts[f"{prefix}_shoe"], ankle,
-            -stride * 7.0, offset,
+            -stride * 9.0, offset,
         )
 
     # The torso follows the gait with a small two-beat bounce and counter-sway.
