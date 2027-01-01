@@ -108,7 +108,26 @@ def make_rig_preview(image: Image.Image, foreground: Image.Image) -> Image.Image
 
 
 def rotate_part(layer: Image.Image, pivot: tuple[float, float], angle: float) -> Image.Image:
-    return layer.rotate(angle, resample=Image.Resampling.BICUBIC, center=pivot, expand=False)
+    # Rotate only the part's padded local bounds, not the full 768x1376 canvas.
+    # The pivot is included in the crop so the rotation centre remains exact.
+    bounds = layer.getchannel("A").getbbox()
+    if bounds is None:
+        return layer.copy()
+    pad = 48
+    left = max(0, min(bounds[0], int(pivot[0])) - pad)
+    top = max(0, min(bounds[1], int(pivot[1])) - pad)
+    right = min(layer.width, max(bounds[2], int(pivot[0])) + pad)
+    bottom = min(layer.height, max(bounds[3], int(pivot[1])) + pad)
+    crop = layer.crop((left, top, right, bottom))
+    rotated = crop.rotate(
+        angle,
+        resample=Image.Resampling.BICUBIC,
+        center=(pivot[0] - left, pivot[1] - top),
+        expand=False,
+    )
+    result = Image.new("RGBA", layer.size, (0, 0, 0, 0))
+    result.alpha_composite(rotated, (left, top))
+    return result
 
 
 def render_frame(parts: dict[str, Image.Image], frame_index: int, total_frames: int) -> Image.Image:
