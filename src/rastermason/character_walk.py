@@ -68,10 +68,13 @@ def build_parts(image: Image.Image) -> tuple[dict[str, Image.Image], Image.Image
         "right_shoe": [(420,1210),(555,1210),(565,1270),(555,1300),(470,1310),(425,1295),(415,1260)],
     }
     masks = {name: polygon_mask((w, h), points, fg) for name, points in polygons.items()}
-    # Remove the animated trouser regions from the static upper body so they cannot ghost behind.
+    # Keep a 25px overlap at the waist: upper body is composited over the moving legs
+    # so the belt/hip seam cannot open during rotation.
+    lower_region = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(lower_region).rectangle((0, 675, w, h), fill=255)
     upper = masks["upper_body"]
-    upper = ImageChops.subtract(upper, masks["left_leg"])
-    upper = ImageChops.subtract(upper, masks["right_leg"])
+    upper = ImageChops.subtract(upper, ImageChops.multiply(masks["left_leg"], lower_region))
+    upper = ImageChops.subtract(upper, ImageChops.multiply(masks["right_leg"], lower_region))
     upper = ImageChops.subtract(upper, masks["left_shoe"])
     upper = ImageChops.subtract(upper, masks["right_shoe"])
     masks["upper_body"] = upper
@@ -151,9 +154,8 @@ def render_frame(parts: dict[str, Image.Image], frame_index: int, total_frames: 
     composite_rotated(canvas, parts["left_shoe"], (300,1224), -swing * 2.0)
     composite_rotated(canvas, parts["right_shoe"], (466,1224), swing * 2.0)
 
-    bob = int(abs(swing) * 4)
-    # Upper body remains a single intact cutout; leg motion supplies the walk cycle.
-    composite_shifted(canvas, parts["upper_body"], -bob)
+    # Upper body remains fixed to preserve the waist seam; leg motion supplies the walk cycle.
+    composite_shifted(canvas, parts["upper_body"], 0)
     composite_rotated(canvas, parts["head"], (385,300), swing * 1.2)
     return canvas.convert("RGB")
 
