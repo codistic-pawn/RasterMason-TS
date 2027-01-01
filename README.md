@@ -1,6 +1,6 @@
 # RasterMason-TS
 
-Independent 2D character-animation engine for the TasavvurSmith media pipeline.
+Independent 2D character-animation engine for the TasavvurSmith media pipeline. It consumes approved character artwork from PhotoMason-TS and supplies animated character-frame sequences to VideoMason-TS.
 
 ## Project boundary
 
@@ -94,3 +94,20 @@ The repository is not complete until all four approved checkpoints pass and the 
 - Repository plan and acceptance checkpoints documented.
 - Checkpoint 1 passed and merged.
 - Checkpoint 2 is open for rework. The rigid cutout walk was rejected; the new target is frame-based digital-flipbook animation with key poses, in-betweens, and frame-level review.
+
+
+## Cross-engine ownership and output contract
+
+**Input owner — PhotoMason-TS:** supplies the approved static character image, identity/reference sheet, optional pose references, transparent artwork, and asset identity/version metadata. RasterMason does not generate the original character design or replace PhotoMason's image-generation role.
+
+**RasterMason owns character animation only:**
+- Prepare the supplied character artwork for animation.
+- Create key poses and frame-by-frame/in-between drawings.
+- Review anatomy, silhouette continuity, identity, limb connections and foot contact.
+- Export an ordered frame sequence (preferably PNG with alpha), frame rate/timing metadata, action labels and a machine-readable animation manifest.
+
+**Output consumer — VideoMason-TS:** receives the ordered character frames and timing metadata, composites them with backgrounds/props, performs video editing and uses FFmpeg/FFprobe for final rendering, encoding and QC.
+
+**Output boundary:** RasterMason is not the story-video editor and does not own final MP4 composition, audio mixing, transitions or mastering. A small MP4 may be used as a local/CI preview or checkpoint evidence, but the production handoff is the transparent frame sequence and its manifest; final story MP4 ownership belongs to VideoMason-TS.
+
+HyperAutomation-TS supplies approved action/timing instructions and orchestrates the handoff. It must not contain a competing Raster implementation.
