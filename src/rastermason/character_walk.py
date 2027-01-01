@@ -107,13 +107,13 @@ def make_rig_preview(image: Image.Image, foreground: Image.Image) -> Image.Image
     return base.convert("RGB")
 
 
-def rotate_part(layer: Image.Image, pivot: tuple[float, float], angle: float) -> Image.Image:
-    # Rotate only the part's padded local bounds, not the full 768x1376 canvas.
-    # The pivot is included in the crop so the rotation centre remains exact.
+def composite_rotated(canvas: Image.Image, layer: Image.Image,
+                      pivot: tuple[float, float], angle: float) -> None:
+    # Rotate and composite only the padded local bounds; avoid full-canvas work per limb.
     bounds = layer.getchannel("A").getbbox()
     if bounds is None:
-        return layer.copy()
-    pad = 48
+        return
+    pad = 56
     left = max(0, min(bounds[0], int(pivot[0])) - pad)
     top = max(0, min(bounds[1], int(pivot[1])) - pad)
     right = min(layer.width, max(bounds[2], int(pivot[0])) + pad)
@@ -125,9 +125,13 @@ def rotate_part(layer: Image.Image, pivot: tuple[float, float], angle: float) ->
         center=(pivot[0] - left, pivot[1] - top),
         expand=False,
     )
-    result = Image.new("RGBA", layer.size, (0, 0, 0, 0))
-    result.alpha_composite(rotated, (left, top))
-    return result
+    canvas.alpha_composite(rotated, (left, top))
+
+
+def composite_shifted(canvas: Image.Image, layer: Image.Image, offset_y: int) -> None:
+    bounds = layer.getchannel("A").getbbox()
+    if bounds is not None:
+        canvas.alpha_composite(layer.crop(bounds), (bounds[0], bounds[1] + offset_y))
 
 
 def render_frame(parts: dict[str, Image.Image], frame_index: int, total_frames: int) -> Image.Image:
@@ -147,28 +151,17 @@ def render_frame(parts: dict[str, Image.Image], frame_index: int, total_frames: 
         thigh_angle = -s * 11.0
         shin_angle = s * 7.0 - l * 3.0
         foot_angle = -s * 4.0
-        thigh = rotate_part(parts[f"{prefix}_thigh"], hip, thigh_angle)
-        shin = rotate_part(parts[f"{prefix}_shin"], knee, shin_angle)
-        shoe = rotate_part(parts[f"{prefix}_shoe"], ankle, foot_angle)
-        canvas = Image.alpha_composite(canvas, thigh)
-        canvas = Image.alpha_composite(canvas, shin)
-        canvas = Image.alpha_composite(canvas, shoe)
+        composite_rotated(canvas, parts[f"{prefix}_thigh"], hip, thigh_angle)
+        composite_rotated(canvas, parts[f"{prefix}_shin"], knee, shin_angle)
+        composite_rotated(canvas, parts[f"{prefix}_shoe"], ankle, foot_angle)
 
-    torso = parts["torso"].copy()
     bob = int(abs(swing) * 4)
-    if bob:
-        shifted = Image.new("RGBA", SOURCE_SIZE, (0,0,0,0))
-        shifted.alpha_composite(torso, (0,-bob))
-        torso = shifted
-    canvas = Image.alpha_composite(canvas, torso)
-    head = rotate_part(parts["head"], (385,300), swing * 1.8)
-    canvas = Image.alpha_composite(canvas, head)
+    composite_shifted(canvas, parts["torso"], -bob)
+    composite_rotated(canvas, parts["head"], (385,300), swing * 1.8)
 
     # Arms swing opposite the same-side leg; the full arm remains one continuous cutout.
-    left_arm = rotate_part(parts["left_arm"], (258,338), swing * 13.0)
-    right_arm = rotate_part(parts["right_arm"], (510,338), -swing * 13.0)
-    canvas = Image.alpha_composite(canvas, left_arm)
-    canvas = Image.alpha_composite(canvas, right_arm)
+    composite_rotated(canvas, parts["left_arm"], (258,338), swing * 13.0)
+    composite_rotated(canvas, parts["right_arm"], (510,338), -swing * 13.0)
     return canvas.convert("RGB")
 
 
