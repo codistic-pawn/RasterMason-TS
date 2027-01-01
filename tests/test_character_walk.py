@@ -36,7 +36,7 @@ def test_walk_frame_changes_without_changing_canvas_size():
     parts, _ = build_parts(image)
     first = render_frame(parts, 0, FPS * 2)
     quarter = render_frame(parts, FPS // 2, FPS * 2)
-    opposite = render_frame(parts, FPS, FPS * 2)
+    opposite = render_frame(parts, (3 * FPS) // 2, FPS * 2)
     assert first.size == SOURCE_SIZE
     assert first.mode == "RGB"
     assert first.tobytes() != quarter.tobytes()
