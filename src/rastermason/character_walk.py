@@ -60,8 +60,8 @@ def build_parts(image: Image.Image) -> tuple[dict[str, Image.Image], Image.Image
 
     polygons = {
         "head": [(295,65),(360,62),(425,80),(470,130),(470,220),(445,275),(430,325),(340,325),(315,280),(290,220)],
-        # Keep torso, sleeves, forearms and hands as one continuous upper-body layer.
-        "upper_body": [(0,280),(768,280),(768,830),(0,830)],
+        # Torso-only silhouette; sleeves and arms are separate articulated layers.
+        "upper_body": [(325,290),(350,302),(385,305),(420,302),(445,290),(475,315),(505,332),(525,355),(540,395),(548,450),(550,520),(548,575),(538,610),(515,630),(485,642),(465,650),(305,650),(285,642),(255,630),(232,610),(220,575),(222,520),(225,450),(232,395),(245,355),(265,332),(295,315)],
         # Separate arm silhouettes so the arms can counter-swing against the legs.
         "left_arm": [(255,330),(220,340),(195,365),(178,420),(164,485),(158,525),(140,565),(125,625),(108,680),(76,699),(68,713),(76,731),(92,741),(105,729),(116,708),(130,721),(141,699),(151,672),(172,615),(193,558),(220,530),(246,495),(264,440),(275,380)],
         "right_arm": [(768-x,y) for x,y in [(255,330),(220,340),(195,365),(178,420),(164,485),(158,525),(140,565),(125,625),(108,680),(76,699),(68,713),(76,731),(92,741),(105,729),(116,708),(130,721),(141,699),(151,672),(172,615),(193,558),(220,530),(246,495),(264,440)]],
@@ -71,18 +71,12 @@ def build_parts(image: Image.Image) -> tuple[dict[str, Image.Image], Image.Image
         "right_shoe": [(420,1210),(555,1210),(565,1270),(555,1300),(470,1310),(425,1295),(415,1260)],
     }
     masks = {name: polygon_mask((w, h), points, fg) for name, points in polygons.items()}
-    # Preserve the original torso silhouette before subtracting the moving arms.
-    torso_base_mask = masks["upper_body"].copy()
-    arm_union = ImageChops.lighter(masks["left_arm"], masks["right_arm"])
+    # Torso and arms are independent silhouettes; the torso polygon deliberately
+    # stays beneath the shoulder joints to prevent gaps as the arms swing.
     # Keep each shoe attached to its trouser leg as one rigid lower-body cutout.
     masks["left_leg"] = ImageChops.lighter(masks["left_leg"], masks["left_shoe"])
     masks["right_leg"] = ImageChops.lighter(masks["right_leg"], masks["right_shoe"])
-    # Remove the arm cut-outs from the torso; the articulated arm layers are
-    # composited back over the torso after its gait motion.
-    masks["upper_body"] = ImageChops.subtract(
-        masks["upper_body"],
-        arm_union,
-    )
+    # No arm subtraction is needed: the torso mask follows the shirt body only.
     # Keep a 25px overlap at the waist: upper body is composited over the moving legs
     # so the belt/hip seam cannot open during rotation.
     lower_region = Image.new("L", (w, h), 0)
@@ -108,30 +102,6 @@ def build_parts(image: Image.Image) -> tuple[dict[str, Image.Image], Image.Image
         layer.putalpha(alpha)
         parts[name] = layer
 
-    # When a sleeve swings away, reveal reconstructed shirt fabric rather than
-    # the white canvas. Restrict this patch to the torso's original silhouette
-    # and the upper-arm zone; sample the actual shirt colour from this artwork.
-    shirt_samples = []
-    for sy in range(405, 435):
-        for sx in range(300, 330):
-            rr, gg, bb = image.getpixel((sx, sy))[:3]
-            if gg > rr * 1.08 and gg > bb * 1.02:
-                shirt_samples.append((rr, gg, bb))
-    if shirt_samples:
-        shirt_colour = tuple(
-            sorted(channel)[len(channel) // 2]
-            for channel in zip(*shirt_samples)
-        )
-        upper_arm_zone = Image.new("L", (w, h), 0)
-        ImageDraw.Draw(upper_arm_zone).rectangle((0, 300, w, 585), fill=255)
-        patch_mask = ImageChops.multiply(
-            ImageChops.multiply(arm_union, torso_base_mask),
-            upper_arm_zone,
-        ).filter(ImageFilter.GaussianBlur(1.0))
-        patch = Image.new("RGBA", (w, h), shirt_colour + (255,))
-        parts["upper_body"].alpha_composite(
-            Image.composite(patch, Image.new("RGBA", (w, h), (0, 0, 0, 0)), patch_mask)
-        )
     return parts, fg
 
 
@@ -222,11 +192,11 @@ def render_frame(parts: dict[str, Image.Image], frame_index: int, total_frames: 
     # opposite the right leg. Keep the swing deliberately restrained.
     composite_rotated(
         canvas, parts["left_arm"], (258,338),
-        math.sin(phase + math.pi) * 6.0, (sway, -bounce),
+        math.sin(phase + math.pi) * 4.0, (sway, -bounce),
     )
     composite_rotated(
         canvas, parts["right_arm"], (510,338),
-        math.sin(phase) * 6.0, (sway, -bounce),
+        math.sin(phase) * 4.0, (sway, -bounce),
     )
     composite_rotated(canvas, parts["head"], (385,300), math.sin(phase) * 2.8,
                       (sway, -bounce))
