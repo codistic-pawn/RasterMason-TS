@@ -32,7 +32,7 @@ Work sequentially. Before each checkpoint, list required inputs and assumptions.
 | Checkpoint | Scope | Required evidence | Status |
 |---|---|---|---|
 | 1. Bundled example render | Implement the minimal independent pipeline and render one bundled original/example character to MP4 on a CPU-only GitHub Actions runner. | Actual MP4 artifact, successful push and PR workflow runs on the same head commit, pinned dependency list, render logs, and inspected video metadata/frames. | **Passed** |
-| 2. Front-view character walk | Process the user's supplied/approved front-view character and create a walking animation. | Preview image showing mask and joints, plus MP4; assess identity, limb integrity, and foot sliding. | Awaiting user approval |
+| 2. Front-view character walk | Process the user's supplied/approved front-view character and create a walking animation. | Preview image showing mask and joints, plus MP4; assess identity, limb integrity, and foot sliding. | **Passed** |
 | 3. Additional actions | Implement/test run, kick, and punch motions. | MP4 previews for each action; exact source and license for every motion definition/file. Prefer original procedural motion where feasible; do not use unlicensed motion data. | Not started |
 | 4. Head-following lip sync | Integrate Rhubarb as a phonetic mouth-cue recognizer and attach mouth shapes to the moving/rotating head coordinate system. | Audio, cue/timing output, visual preview, and MP4 proving the mouth follows the head. | Not started |
 
@@ -72,4 +72,5 @@ The repository is not complete until all four approved checkpoints pass and the 
 
 - Repository plan and acceptance checkpoints documented.
 - Checkpoint 1 passed and merged.
-- Checkpoint 2 is next, but implementation will begin only after the user's approval.
+- Checkpoint 2 passed: supplied front-view character rigged and rendered to a 4-second H.264 MP4 (768×1376, 24 FPS, 96 frames); mask/joints preview generated and visually reviewed.
+- Final Checkpoint 2 push and pull-request CI runs passed on the same head commit. See [Checkpoint 2 evidence](docs/checkpoint-2.md).
