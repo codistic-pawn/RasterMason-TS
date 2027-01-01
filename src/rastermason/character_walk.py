@@ -168,7 +168,7 @@ def render_frame(parts: dict[str, Image.Image], frame_index: int, total_frames: 
         # A single connected trouser+shoe layer prevents the foot separating at the cuff.
         composite_rotated(
             canvas, parts[f"{prefix}_leg"], hip,
-            -stride * 9.0, offset,
+            stride * 9.0, offset,
         )
 
     # The torso follows the gait with a small two-beat bounce and counter-sway.
