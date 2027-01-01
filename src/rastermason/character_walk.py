@@ -197,29 +197,29 @@ def render_frame(parts: dict[str, Image.Image], frame_index: int, total_frames: 
         stride = math.sin(phase_side)
         # Lift the foot during its forward swing, not while the leg is centred.
         lift = max(0.0, stride)
-        foot_lift = int(lift * 28.0)
-        foot_travel = int(stride * 18.0)
+        foot_lift = int(lift * 30.0)
+        foot_travel = int(stride * 22.0)
         offset = (foot_travel, -foot_lift)
         # A single connected trouser+shoe layer prevents the foot separating at the cuff.
         composite_rotated(
             canvas, parts[f"{prefix}_leg"], hip,
-            stride * 2.5, offset,
+            stride * 3.0, offset,
         )
 
     # The torso follows the gait with a small two-beat bounce and counter-sway.
-    bounce = int(abs(math.sin(2.0 * phase)) * 9.0)
-    sway = int(math.sin(phase) * 5.0)
+    bounce = int(abs(math.sin(2.0 * phase)) * 11.0)
+    sway = int(math.sin(phase) * 7.0)
     composite_shifted(canvas, parts["upper_body"], -bounce, sway)
 
     # Arms counter-swing: left arm moves opposite the left leg, right arm
     # opposite the right leg. Keep the swing deliberately restrained.
     composite_rotated(
         canvas, parts["left_arm"], (258,338),
-        math.sin(phase + math.pi) * 3.0, (sway, -bounce),
+        math.sin(phase + math.pi) * 5.5, (sway, -bounce),
     )
     composite_rotated(
         canvas, parts["right_arm"], (510,338),
-        math.sin(phase) * 3.0, (sway, -bounce),
+        math.sin(phase) * 5.5, (sway, -bounce),
     )
     composite_rotated(canvas, parts["head"], (385,300), math.sin(phase) * 2.8,
                       (sway, -bounce))
