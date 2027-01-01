@@ -137,32 +137,46 @@ def composite_rotated(canvas: Image.Image, layer: Image.Image,
     canvas.alpha_composite(rotated, (left + offset[0], top + offset[1]))
 
 
-def composite_shifted(canvas: Image.Image, layer: Image.Image, offset_y: int) -> None:
+def composite_shifted(canvas: Image.Image, layer: Image.Image, offset_y: int,
+                      offset_x: int = 0) -> None:
     bounds = layer.getchannel("A").getbbox()
     if bounds is not None:
-        canvas.alpha_composite(layer.crop(bounds), (bounds[0], bounds[1] + offset_y))
+        canvas.alpha_composite(
+            layer.crop(bounds),
+            (bounds[0] + offset_x, bounds[1] + offset_y),
+        )
 
 
 def render_frame(parts: dict[str, Image.Image], frame_index: int, total_frames: int) -> Image.Image:
     phase = 2.0 * math.pi * frame_index / total_frames
-    swing = math.sin(phase)
-    lift = max(0.0, math.cos(phase))
     canvas = Image.new("RGBA", SOURCE_SIZE, BACKGROUND + (255,))
 
-    # Alternate the lifted foot while the opposite foot remains planted.
+    # A full alternating stride: one leg swings forward while the other trails.
+    # The raised foot travels visibly; at the opposite half-cycle the roles reverse.
     for prefix, hip, ankle, phase_side in [
         ("left",(326,646),(300,1224),phase),
         ("right",(442,646),(466,1224),phase + math.pi),
     ]:
         stride = math.sin(phase_side)
-        foot_lift = int(max(0.0, math.cos(phase_side)) * 16.0)
-        offset = (int(stride * 2.0), -foot_lift)
-        composite_rotated(canvas, parts[f"{prefix}_leg"], hip, -stride * 3.5, offset)
-        composite_rotated(canvas, parts[f"{prefix}_shoe"], ankle, -stride * 1.5, offset)
+        lift = max(0.0, math.cos(phase_side))
+        foot_lift = int(lift * 64.0)
+        foot_travel = int(stride * 18.0)
+        offset = (foot_travel, -foot_lift)
+        composite_rotated(
+            canvas, parts[f"{prefix}_leg"], hip,
+            -stride * 17.0, offset,
+        )
+        composite_rotated(
+            canvas, parts[f"{prefix}_shoe"], ankle,
+            -stride * 7.0, offset,
+        )
 
-    # Upper body remains fixed to preserve the waist seam; leg motion supplies the walk cycle.
-    composite_shifted(canvas, parts["upper_body"], 0)
-    composite_rotated(canvas, parts["head"], (385,300), swing * 1.2)
+    # The torso follows the gait with a small two-beat bounce and counter-sway.
+    bounce = int(abs(math.sin(2.0 * phase)) * 9.0)
+    sway = int(math.sin(phase) * 5.0)
+    composite_shifted(canvas, parts["upper_body"], -bounce, sway)
+    composite_rotated(canvas, parts["head"], (385,300), math.sin(phase) * 2.8,
+                      (sway, -bounce))
     return canvas.convert("RGB")
 
 
